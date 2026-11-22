@@ -1,9 +1,10 @@
 import { Text, View, StyleSheet } from 'react-native';
+import { Link } from 'expo-router';
 
 export default function AboutScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>About screen</Text>
+      <Text style={styles.text}>logger to do</Text>
     </View>
   );
 }
@@ -18,4 +19,9 @@ const styles = StyleSheet.create({
   text: {
     color: '#fff',
   },
+  button:{
+    fontSize:30,
+    backgroundColor:'#eaff00',
+    color:'#04ff00'
+  }
 });
