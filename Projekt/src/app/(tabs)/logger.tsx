@@ -3,6 +3,7 @@ import React, { useState, useEffect, } from 'react';
 import { Link } from 'expo-router';
 import { bleGpsClient, GpsPacket } from '@/ble/bleGpsClient';
 
+let Czyloggowac: boolean = false;
 
 
 export default function logger() {
@@ -16,6 +17,18 @@ const [gpsData, setGpsData] = useState<GpsPacket | null>(null);
       bleGpsClient.disconnect();
     };
   }, []);
+
+
+
+  useEffect(() => {
+    if(Czyloggowac){
+      console.log("logger: gpsData:", gpsData);
+    }
+  },[gpsData]);
+
+
+
+
   const handleConnect = () => {
       setError(null);
   
@@ -60,6 +73,21 @@ const [gpsData, setGpsData] = useState<GpsPacket | null>(null);
           </Text>
         </TouchableOpacity>
       )}
+
+
+      {!Czyloggowac ? (
+        <TouchableOpacity style={styles.connectBtn} onPress={() => Czyloggowac = true}>
+          <Text style={styles.btnText}>Rozpocznij loggowanie</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity style={styles.disconnectBtn} onPress={() => Czyloggowac = false}>
+          <Text style={styles.btnText}>
+            Anuluj loggowanie
+          </Text>
+        </TouchableOpacity>
+      )}
+
+
       <View style={styles.dataCard}>
         <Text style={styles.cardHeader}>DANE Z MODUŁU BN-880 (10 Hz)</Text>
 
