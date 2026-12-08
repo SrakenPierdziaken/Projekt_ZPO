@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ImageViewer from '@/components/image_viewer';
 import Button from '@/components/button';
 const PlaceholderImage = require('@/assets/images/wiciu.png');
-
+//npx expo start --dev-client --tunnel
 
 export default function Index() {
   return (
