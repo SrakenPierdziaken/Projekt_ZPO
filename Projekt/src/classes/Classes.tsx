@@ -31,7 +31,9 @@ export abstract class Tor {
 
   public getCzasyWSektorach(): number[] {return this.najlepsze_czasy_w_sektorach_;}
 
-
+  public wypisz(): string {
+    return "Tor: " + this.nazwa_ + ", Best Time: " + this.best_time_ + ", Best Time Date: " + this.best_time_date_ + ", Ilosc Sektorow: " + this.ilosc_sektorow_ + ", Najlepsze Czasy w Sektorach: " + this.najlepsze_czasy_w_sektorach_.join(", ");
+  }
   public addPunkt(punkt: Punkt): void {
     if(punkt.czy_sek){
         this.ilosc_sektorow_++;
@@ -53,6 +55,7 @@ export abstract class Tor {
   }
   abstract LiczCzas(): Promise<number>;
 }
+
 
 export class Petla extends Tor {
   constructor(name: string) {
@@ -81,10 +84,13 @@ export class Proba extends Tor {
 
 export class Przejazd{
   private tor_: Tor;
-  private czas_: number;
+  private czas_: number=Number.MAX_SAFE_INTEGER;
   private czasy_w_sektorach_: number[] = [];
   private data_: Date;
 
+  public wypisz(): string {
+    return "Przejazd: Tor: " + this.tor_.getNazwa() + ", Czas: " + this.czas_ + ", Czasy w sektorach: " + this.czasy_w_sektorach_.join(", ") + ", Data: " + this.data_;
+  }
   constructor(tor: Tor, data: Date) {
     this.tor_ = tor;
     this.data_ = data;

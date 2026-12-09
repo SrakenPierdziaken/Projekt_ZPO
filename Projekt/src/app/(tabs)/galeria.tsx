@@ -1,41 +1,63 @@
 import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Link } from 'expo-router';
 import React, { useState } from 'react';
-import { GpsPacket } from '@/ble/bleGpsClient';
+import { useGpsData } from '@/ble/bleGpsClient';
+import { Tor,Punkt,Petla,Proba } from '@/classes/Classes';
 
+function StworzTor(nazwa:string,CzyPetla:boolean): Tor {
+  if(CzyPetla){
+    return new Petla(nazwa);
+  }else{
+    return new Proba(nazwa);
+  }
+}
 
 export default function Galeria() {
   const [czyEkranDodawaniaTorow, setCzyEkranDodawaniaTorow] = useState(false);
-  const [gpsData, setGpsData] = useState<GpsPacket | null>(null);
+  const { gpsData, isConnected } = useGpsData();
+
   return (
-    
     <View style={styles.container}>
-
-
       {!czyEkranDodawaniaTorow ? (
-        <TouchableOpacity style={styles.button} onPress={() =>{setCzyEkranDodawaniaTorow(true);}}>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => {
+            if (isConnected) {
+              setCzyEkranDodawaniaTorow(true);
+            } else {
+              alert('Nie połączono z czujnikiem GPS. Proszę połączyć się z czujnikiem przed dodaniem toru.');
+            }
+          }}
+        >
           <Text style={styles.btntext}>Dodaj tor</Text>
         </TouchableOpacity>
-
       ) : (
         <View style={styles.container}>
+          <Text style={styles.text}>
+            lng : {gpsData ? gpsData.lng.toFixed(6) : '---'}, lat : {gpsData ? gpsData.lat.toFixed(6) : '---'}
+          </Text>
+          <Text style={styles.text}>
+            prędkość : {gpsData ? gpsData.spd.toFixed(1) : '---'} km/h
+          </Text>
 
+          <TouchableOpacity
+            style={styles.startbutton}
+            onPress={() => {
+              console.log('rozpoczęto rejestracje');
+            }}
+          >
+            <Text style={styles.btntext}>Rozpocznij rejestrację</Text>
+          </TouchableOpacity>
 
-          <Text style={styles.text}>czas z czujnika</Text>
-
-
-
-        <TouchableOpacity style={styles.startbutton} onPress={() =>{console.log("rozpoczęto rejestracje");}}>
-          <Text style={styles.btntext}>Rozpocznij rejestrację</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.endbutton} onPress={() =>{console.log("zakończono rejestrację");}}>
-          <Text style={styles.btntext}>Zakończ rejestrację</Text>
-        </TouchableOpacity>
-
+          <TouchableOpacity
+            style={styles.endbutton}
+            onPress={() => {
+              console.log('zakończono rejestrację');
+            }}
+          >
+            <Text style={styles.btntext}>Zakończ rejestrację</Text>
+          </TouchableOpacity>
         </View>
       )}
-
     </View>
   );
 }
@@ -43,9 +65,8 @@ export default function Galeria() {
 const styles = StyleSheet.create({
   text:{
     color:'#ffffff',
-    fontSize:50,
-    position:'absolute',
-    top:100,
+    fontSize:30,
+    top:-220,
   },
   endbutton:{
     backgroundColor:'#710202',

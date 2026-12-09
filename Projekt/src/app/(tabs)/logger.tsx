@@ -1,138 +1,77 @@
-import { Text, View, StyleSheet,SafeAreaView,TouchableOpacity } from 'react-native';
-import React, { useState, useEffect, } from 'react';
-import { Link } from 'expo-router';
-import { bleGpsClient, GpsPacket } from '@/ble/bleGpsClient';
+import { Text, View, StyleSheet, SafeAreaView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { bleGpsClient, useGpsData } from '@/ble/bleGpsClient';
 
-let Czyloggowac: boolean = false;
-
-
-export default function logger() {
-const [status, setStatus] = useState<'DISCONNECTED' | 'SCANNING' | 'CONNECTED'>('DISCONNECTED');
-const [error, setError] = useState<string | null>(null);
-const [gpsData, setGpsData] = useState<GpsPacket | null>(null);
-
-  // Automatyczne rozłączenie Bluetooth przy zamknięciu ekranu
-  useEffect(() => {
-    return () => {
-      bleGpsClient.disconnect();
-    };
-  }, []);
-
-
+export default function Logger() {
+  const { gpsData, status, error } = useGpsData();
+  const [czyLogowac, setCzyLogowac] = useState(false);
 
   useEffect(() => {
-    if(Czyloggowac){
-      console.log("logger: gpsData:", gpsData);
+    if (czyLogowac && gpsData) {
+      console.log('logger: gpsData:', gpsData);
     }
-  },[gpsData]);
-
-
-
-
-  const handleConnect = () => {
-      setError(null);
-  
-      bleGpsClient.connect(
-        // 1. Callback wywoływany 10 razy na sekundę, gdy przyjdzie nowy JSON z ESP32
-        (packet: GpsPacket) => {
-          setGpsData(packet);
-        },
-        // 2. Callback wywoływany przy zmianie stanu połączenia
-        (newStatus, errorMessage) => {
-          setStatus(newStatus);
-          if (errorMessage) {
-            setError(errorMessage);
-          }
-        }
-      );
-  };
-  const handleDisconnect = async () => {
-      await bleGpsClient.disconnect();
-      setStatus('DISCONNECTED');
-      setGpsData(null);
-  };
-
+  }, [gpsData, czyLogowac]);
 
   return (
     <SafeAreaView style={styles.container}>
-    <View style={styles.container}>
-      <Text style={styles.text}>logger</Text>
-      <Text style={styles.text}>Status: {status}</Text>
-      {error && <Text style={styles.text}>Błąd: {error}</Text>}
-    </View>
+      <View style={styles.container}>
+        <Text style={styles.text}>logger</Text>
+        <Text style={styles.text}>Status: {status}</Text>
+        {error && <Text style={styles.text}>Błąd: {error}</Text>}
+      </View>
 
-    
-    {status === 'DISCONNECTED' ? (
-        <TouchableOpacity style={styles.connectBtn} onPress={handleConnect}>
+      {status === 'DISCONNECTED' ? (
+        <TouchableOpacity style={styles.connectBtn} onPress={() => bleGpsClient.connect()}>
           <Text style={styles.btnText}>Połącz z TrackTimer-GPS</Text>
         </TouchableOpacity>
       ) : (
-        <TouchableOpacity style={styles.disconnectBtn} onPress={handleDisconnect}>
+        <TouchableOpacity style={styles.disconnectBtn} onPress={() => bleGpsClient.disconnect()}>
           <Text style={styles.btnText}>
             {status === 'SCANNING' ? 'Anuluj skanowanie' : 'Rozłącz'}
           </Text>
         </TouchableOpacity>
       )}
 
-
-      {!Czyloggowac ? (
-        <TouchableOpacity style={styles.connectBtn} onPress={() => Czyloggowac = true}>
+      {!czyLogowac ? (
+        <TouchableOpacity style={styles.connectBtn} onPress={() => setCzyLogowac(true)}>
           <Text style={styles.btnText}>Rozpocznij loggowanie</Text>
         </TouchableOpacity>
       ) : (
-        <TouchableOpacity style={styles.disconnectBtn} onPress={() => Czyloggowac = false}>
-          <Text style={styles.btnText}>
-            Anuluj loggowanie
-          </Text>
+        <TouchableOpacity style={styles.disconnectBtn} onPress={() => setCzyLogowac(false)}>
+          <Text style={styles.btnText}>Anuluj loggowanie</Text>
         </TouchableOpacity>
       )}
 
-
+      {/* Karta z podglądem danych pozostaje bez zmian */}
       <View style={styles.dataCard}>
         <Text style={styles.cardHeader}>DANE Z MODUŁU BN-880 (10 Hz)</Text>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Prędkość:</Text>
-          <Text style={styles.dataValue}>
-            {gpsData ? `${gpsData.spd.toFixed(1)} km/h` : '---'}
-          </Text>
+          <Text style={styles.dataValue}>{gpsData ? `${gpsData.spd.toFixed(1)} km/h` : '---'}</Text>
         </View>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Szerokość (Lat):</Text>
-          <Text style={styles.dataValue}>
-            {gpsData ? gpsData.lat.toFixed(6) : '---'}
-          </Text>
+          <Text style={styles.dataValue}>{gpsData ? gpsData.lat.toFixed(6) : '---'}</Text>
         </View>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Długość (Lng):</Text>
-          <Text style={styles.dataValue}>
-            {gpsData ? gpsData.lng.toFixed(6) : '---'}
-          </Text>
+          <Text style={styles.dataValue}>{gpsData ? gpsData.lng.toFixed(6) : '---'}</Text>
         </View>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Kierunek (Heading):</Text>
-          <Text style={styles.dataValue}>
-            {gpsData ? `${gpsData.hdg.toFixed(1)}°` : '---'}
-          </Text>
+          <Text style={styles.dataValue}>{gpsData ? `${gpsData.hdg.toFixed(1)}°` : '---'}</Text>
         </View>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Satelity (SAT):</Text>
           <Text style={styles.dataValue}>{gpsData ? gpsData.sat : '---'}</Text>
         </View>
-
         <View style={styles.dataRow}>
           <Text style={styles.dataLabel}>Zegar ESP32 (ms):</Text>
           <Text style={styles.dataValue}>{gpsData ? `${gpsData.ms} ms` : '---'}</Text>
         </View>
       </View>
-      </SafeAreaView>
+    </SafeAreaView>
   );
-
-
 }
 
 const styles = StyleSheet.create({

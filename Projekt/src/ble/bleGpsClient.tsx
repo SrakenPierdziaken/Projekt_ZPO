@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { BleManager, Device, Subscription } from 'react-native-ble-plx';
 
@@ -10,6 +11,8 @@ export interface GpsPacket {
   ms: number;
 }
 
+export type BleStatus = 'SCANNING' | 'CONNECTED' | 'DISCONNECTED';
+
 const DEVICE_NAME = 'TrackTimer-GPS';
 const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
 const CHARACTERISTIC_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
@@ -20,8 +23,47 @@ class BleGpsClient {
   private monitorSub: Subscription | null = null;
   private disconnectSub: Subscription | null = null;
 
+  // Ostatni znany stan przechowywany w pamięci singletona
+  private currentStatus: BleStatus = 'DISCONNECTED';
+  private lastError: string | null = null;
+  private lastPacket: GpsPacket | null = null;
+
+  // Zbiory funkcji nasłuchujących z różnych ekranów aplikacji
+  private dataListeners = new Set<(packet: GpsPacket | null) => void>();
+  private statusListeners = new Set<(status: BleStatus, error: string | null) => void>();
+
   constructor() {
     this.manager = new BleManager();
+  }
+
+  private emitStatus(status: BleStatus, error: string | null = null): void {
+    this.currentStatus = status;
+    this.lastError = error;
+    this.statusListeners.forEach((listener) => listener(status, error));
+  }
+
+  private emitData(packet: GpsPacket | null): void {
+    this.lastPacket = packet;
+    this.dataListeners.forEach((listener) => listener(packet));
+  }
+
+  // Pozwala dowolnemu ekranowi podpiąć się pod strumień GPS i status
+  public subscribe(
+    onData: (packet: GpsPacket | null) => void,
+    onStatus: (status: BleStatus, error: string | null) => void
+  ): () => void {
+    this.dataListeners.add(onData);
+    this.statusListeners.add(onStatus);
+
+    // Od razu przekazujemy ekranowi aktualny stan w momencie otwarcia
+    onData(this.lastPacket);
+    onStatus(this.currentStatus, this.lastError);
+
+    // Zwracamy funkcję sprzątającą (odpinającą ekran przy jego zamknięciu)
+    return () => {
+      this.dataListeners.delete(onData);
+      this.statusListeners.delete(onStatus);
+    };
   }
 
   private async ensurePermissions(): Promise<boolean> {
@@ -40,24 +82,20 @@ class BleGpsClient {
     );
   }
 
-  public async connect(
-    onData: (packet: GpsPacket) => void,
-    onStatusChange: (status: 'SCANNING' | 'CONNECTED' | 'DISCONNECTED', error?: string) => void
-  ): Promise<void> {
+  public async connect(): Promise<void> {
     const allowed = await this.ensurePermissions();
     if (!allowed) {
-      onStatusChange('DISCONNECTED', 'Brak wymaganych uprawnień Bluetooth lub Lokalizacji.');
+      this.emitStatus('DISCONNECTED', 'Brak wymaganych uprawnień Bluetooth lub Lokalizacji.');
       return;
     }
 
     await this.disconnect();
-    onStatusChange('SCANNING');
+    this.emitStatus('SCANNING', null);
 
-    // Timeout bezpieczeństwa, jeśli płytka jest wyłączona (15 sekund)
     const scanTimeout = setTimeout(() => {
       this.manager.stopDeviceScan();
       if (!this.connectedDevice) {
-        onStatusChange('DISCONNECTED', 'Nie znaleziono urządzenia TrackTimer-GPS.');
+        this.emitStatus('DISCONNECTED', 'Nie znaleziono urządzenia TrackTimer-GPS.');
       }
     }, 15000);
 
@@ -65,7 +103,7 @@ class BleGpsClient {
       if (scanError) {
         clearTimeout(scanTimeout);
         this.manager.stopDeviceScan();
-        onStatusChange('DISCONNECTED', scanError.message);
+        this.emitStatus('DISCONNECTED', scanError.message);
         return;
       }
 
@@ -77,17 +115,17 @@ class BleGpsClient {
           const connected = await device.connect();
           this.connectedDevice = connected;
 
-          // Zwiększamy limit ramki BLE na Androidzie, aby pomieścić cały JSON
           if (Platform.OS === 'android') {
             await connected.requestMTU(128);
           }
 
           await connected.discoverAllServicesAndCharacteristics();
-          onStatusChange('CONNECTED');
+          this.emitStatus('CONNECTED', null);
 
           this.disconnectSub = connected.onDisconnected(() => {
             this.connectedDevice = null;
-            onStatusChange('DISCONNECTED', 'Utracono połączenie z modułem GPS.');
+            this.emitData(null);
+            this.emitStatus('DISCONNECTED', 'Utracono połączenie z modułem GPS.');
           });
 
           this.monitorSub = connected.monitorCharacteristicForService(
@@ -99,15 +137,15 @@ class BleGpsClient {
               try {
                 const rawJson = atob(characteristic.value);
                 const packet: GpsPacket = JSON.parse(rawJson);
-                onData(packet);
+                this.emitData(packet);
               } catch {
-                // Pomijamy pojedynczą niepełną ramkę przy nawiązywaniu sesji
+                // Pomijamy niepełną ramkę
               }
             }
           );
         } catch (err: any) {
           this.connectedDevice = null;
-          onStatusChange('DISCONNECTED', err?.message ?? 'Nie udało się połączyć z płytką.');
+          this.emitStatus('DISCONNECTED', err?.message ?? 'Nie udało się połączyć z płytką.');
         }
       }
     });
@@ -128,7 +166,36 @@ class BleGpsClient {
       }
       this.connectedDevice = null;
     }
+
+    this.emitData(null);
+    this.emitStatus('DISCONNECTED', null);
   }
 }
 
 export const bleGpsClient = new BleGpsClient();
+
+// Gotowy hook do użycia w KAŻDYM ekranie aplikacji
+export function useGpsData() {
+  const [gpsData, setGpsData] = useState<GpsPacket | null>(null);
+  const [status, setStatus] = useState<BleStatus>('DISCONNECTED');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = bleGpsClient.subscribe(
+      (packet) => setGpsData(packet),
+      (newStatus, newError) => {
+        setStatus(newStatus);
+        setError(newError);
+      }
+    );
+
+    return unsubscribe;
+  }, []);
+
+  return {
+    gpsData,
+    status,
+    error,
+    isConnected: status === 'CONNECTED',
+  };
+}
