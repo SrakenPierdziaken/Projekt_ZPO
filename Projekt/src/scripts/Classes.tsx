@@ -5,7 +5,7 @@ export interface Punkt{
   ms: number;
   czy_sek: boolean;
 }
-export abstract class Tor {
+export class Tor {
   private nazwa_: string;
   private punkty_: Punkt[] = [];
 
@@ -14,9 +14,16 @@ export abstract class Tor {
 
   private ilosc_sektorow_: number = 0;
   private najlepsze_czasy_w_sektorach_: number[] = [];
-
-  constructor(name: string) {
+  private czy_petla_: boolean = false;
+  constructor(name: string, pkt: Punkt[] = []) {
     this.nazwa_ = name;
+    this.punkty_ = pkt;
+    for(let i = 0; i< this.punkty_.length; i++){
+      if(this.punkty_[i].czy_sek){
+        this.ilosc_sektorow_++;
+        this.najlepsze_czasy_w_sektorach_.push(Number.MAX_SAFE_INTEGER);
+      }
+    }
   }
 
   public getBestTime(): number {return this.best_time_;}
@@ -30,15 +37,11 @@ export abstract class Tor {
   public getIloscSektorow(): number {return this.ilosc_sektorow_;}
 
   public getCzasyWSektorach(): number[] {return this.najlepsze_czasy_w_sektorach_;}
+  
+  public isPetla(): boolean {return this.czy_petla_;}
 
   public wypisz(): string {
     return "Tor: " + this.nazwa_ + ", Best Time: " + this.best_time_ + ", Best Time Date: " + this.best_time_date_ + ", Ilosc Sektorow: " + this.ilosc_sektorow_ + ", Najlepsze Czasy w Sektorach: " + this.najlepsze_czasy_w_sektorach_.join(", ");
-  }
-  public addPunkt(punkt: Punkt): void {
-    if(punkt.czy_sek){
-        this.ilosc_sektorow_++;
-    }
-    this.punkty_.push(punkt);
   }
 
   public setBestTime(time: number, date: Date): void {
@@ -53,34 +56,11 @@ export abstract class Tor {
         this.najlepsze_czasy_w_sektorach_[sektor] = czas;
     }
   }
-  abstract LiczCzas(): Promise<number>;
-}
-
-
-export class Petla extends Tor {
-  constructor(name: string) {
-    super(name);
-  }
-  override async LiczCzas(): Promise<number> {
-    let czas: number = 0;
-    let punkty: Punkt[] = this.getPunkty();
-    return czas;
+  public LiczCzas(): number {
+    return 0;
   }
 }
 
-
-
-export class Proba extends Tor {
-  constructor(name: string) {
-    super(name);
-  }
-
-  override async LiczCzas(): Promise<number> {
-    let czas: number = 0;
-    let punkty: Punkt[] = this.getPunkty();
-    return czas;
-  }
-}
 
 export class Przejazd{
   private tor_: Tor;
