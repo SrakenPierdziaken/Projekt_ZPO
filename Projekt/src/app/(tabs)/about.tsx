@@ -31,7 +31,7 @@ export default function AboutScreen() {
         <TouchableOpacity
           style={styles.button}
           onPress={async () => {
-            let t :Tor = await loadTrackFromFile("Testowy_Tor.json");
+            let t :Tor = await loadTrackFromFile("Test.json");
             console.log(t.wypisz());
           }}
         >
@@ -41,7 +41,7 @@ export default function AboutScreen() {
         <TouchableOpacity
           style={styles.button}
           onPress={() => {
-            deleteTrackFile("Testowy_Tor.json");
+            deleteTrackFile("Test.json");
           }}
         >
           <Text style={styles.button}>Usuń</Text>

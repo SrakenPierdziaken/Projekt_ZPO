@@ -86,5 +86,27 @@ export function deleteTrackFile(fileName: string): void {
   const file = new File(tracksDirectory, fileName);
   if (file.exists) {
     file.delete();
+    alert('Plik usunięty: ' + fileName);
+  }else{
+    alert('Nie znaleziono pliku: ' + fileName);
   }
+}
+
+export async function loadAllTracks(): Promise<Tor[]> {
+  ensureTracksFolderExists();
+
+  // Pobiera listę wszystkich plików i podfolderów z katalogu
+  const elementy = tracksDirectory.list();
+
+  // Wybiera wyłącznie pliki z rozszerzeniem .json
+  const plikiJson = elementy.filter(
+    (item): item is File => item instanceof File && item.name.endsWith('.json')
+  );
+
+  // Wczytuje wszystkie pliki jednocześnie i zwraca tablicę Tor[]
+  const tory = await Promise.all(
+    plikiJson.map((plik) => loadTrackFromFile(plik.name))
+  );
+
+  return tory;
 }

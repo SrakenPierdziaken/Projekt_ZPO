@@ -1,33 +1,47 @@
-import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text, View, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import React, { useState,useEffect } from 'react';
 import { useGpsData } from '@/ble/bleGpsClient';
 import { Tor,Punkt } from '@/scripts/Classes';
 import * as MemoryManager from '@/scripts/MemoryManager';
 
+/*export interface Punkt{
+  lat: number;
+  lng: number;
+  spd: number;
+  ms: number;
+  czy_sek: boolean;
+} */
 
 let nagrywanie: boolean = false;
 let punktyDoDodania: Punkt[] = [];
 let Rozdzielsektor: boolean = false;
 
-function StworzTor(nazwa:string, punkty: Punkt[]): Tor {
-  return new Tor(nazwa, punkty);
+function ZapiszTor(nazwa:string, punkty: Punkt[]): void {
+  const nowyTor = new Tor(nazwa, punkty);
+  MemoryManager.saveTrackToFile(nowyTor);
+  console.log(`Zapisano tor: ${nowyTor.getNazwa()}`);
+  console.log(nowyTor.wypisz());
+  punktyDoDodania = [];
+  nagrywanie = false;
+  Rozdzielsektor = false;
 }
 
 export default function Galeria() {
   const [czyEkranDodawaniaTorow, setCzyEkranDodawaniaTorow] = useState(false);
   const { gpsData, isConnected } = useGpsData();
-
-
+  const [nazwaToru, setNazwaToru] = useState('');
+  const [nazwaToruDoUsuniecia, setNazwaToruDoUsuniecia] = useState('');
+  
   useEffect(() => {
     if (nagrywanie && gpsData && isConnected) {
-      console.log('logger: gpsData:', gpsData);
+      
 
       let x : Punkt = {lat: gpsData.lat,
          lng: gpsData.lng, 
          spd: gpsData.spd, 
          ms: gpsData.ms,
          czy_sek:Rozdzielsektor };
-
+      console.log('logger: gpsData:', x);
       punktyDoDodania.push(x);
       Rozdzielsektor = false;
     }
@@ -37,6 +51,16 @@ export default function Galeria() {
   return (
     <View style={styles.container}>
       {!czyEkranDodawaniaTorow ? (
+
+
+        <View style={styles.container2}>
+            <TextInput
+              style={styles.input}
+              placeholder="Nazwa toru"
+              value={nazwaToru}
+              onChangeText={setNazwaToru}
+            />
+
         <TouchableOpacity
           style={styles.button}
           onPress={() => {
@@ -48,7 +72,30 @@ export default function Galeria() {
           }}
         >
           <Text style={styles.btntext}>Dodaj tor</Text>
+
+
         </TouchableOpacity>
+
+           <TextInput
+              style={styles.input}
+              placeholder="Nazwa toru"
+              value={nazwaToruDoUsuniecia}
+              onChangeText={setNazwaToruDoUsuniecia}
+            />
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => {
+            MemoryManager.deleteTrackFile(nazwaToruDoUsuniecia+".json");
+            alert('usunite tor: ' + nazwaToruDoUsuniecia);
+            setNazwaToruDoUsuniecia('');
+          }}
+        >
+          <Text style={styles.btntext}>Usuń tor</Text>
+        </TouchableOpacity>
+        </View>
+
+
       ) : (
         <View style={styles.container}>
           <Text style={styles.text}>
@@ -90,7 +137,9 @@ export default function Galeria() {
             style={styles.endbutton}
             onPress={() => {
               console.log('zakończono rejestrację');
-              nagrywanie = false;
+              ZapiszTor(nazwaToru, punktyDoDodania);
+              setNazwaToru('');
+              setCzyEkranDodawaniaTorow(false);
             }}
           >
             <Text style={styles.btntext}>Zakończ rejestrację</Text>
@@ -102,6 +151,35 @@ export default function Galeria() {
 }
 
 const styles = StyleSheet.create({
+    input: {
+   
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 10,
+    paddingHorizontal: 30,
+    fontSize: 20,
+    color:'#ffffff',
+    position:'relative',
+    width:180,
+  },
+    button:{
+    backgroundColor:'#25292e',
+    position:'relative',
+    color:'#ffffff',
+    padding:10,
+    alignItems: 'center',
+  },
+    container2: {
+    top:50,
+    flex: 1,
+    backgroundColor: '#25292e',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 0,
+    flexWrap: 'wrap'
+  },
   text:{
     color:'#ffffff',
     fontSize:30,
@@ -138,6 +216,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     
   },
+
   btntext: {
     color: '#fff',
     fontSize:20,
@@ -145,14 +224,5 @@ const styles = StyleSheet.create({
     borderWidth:2,
     borderColor:'#c3c3c3',
   },
-  button:{
-    backgroundColor:'#25292e',
-    
-    color:'#ffffff',
-    padding:20,
-    alignItems: 'center',
-    position:'absolute',
-    top:40,
-    
-  }
+
 });
