@@ -1,3 +1,5 @@
+//npx expo start --dev-client --tunnel
+
 export interface Punkt{
   lat: number;
   lng: number;

@@ -1,8 +1,9 @@
-import { Text, View, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
-import React, { useState,useEffect } from 'react';
+import { Text, View, StyleSheet, TouchableOpacity, TextInput, FlatList } from 'react-native';
+import React, { useState,useEffect, useCallback } from 'react';
 import { useGpsData } from '@/ble/bleGpsClient';
 import { Tor,Punkt } from '@/scripts/Classes';
 import * as MemoryManager from '@/scripts/MemoryManager';
+import { useFocusEffect } from 'expo-router';
 
 /*export interface Punkt{
   lat: number;
@@ -27,6 +28,50 @@ function ZapiszTor(nazwa:string, punkty: Punkt[]): void {
 }
 
 export default function Galeria() {
+
+
+  const [tory, setTory] = useState<Tor[]>([]);
+  
+  
+    const odswiezTory = useCallback(async () => {
+  const wczytane = await MemoryManager.loadAllTracks();
+  setTory(wczytane);
+}, []);
+
+useFocusEffect(
+  useCallback(() => {
+    odswiezTory();
+  }, [odswiezTory])
+);
+  
+    
+    const formatujCzas = (ms: number): string => {
+      if (ms >= Number.MAX_SAFE_INTEGER) return '--:--';
+      return `${(ms / 1000).toFixed(2)} s`;
+    };
+  
+    
+    const renderWiersz = ({ item, index }: { item: Tor; index: number }) => (
+    <View style={[styles.wiersz, index % 2 === 1 && styles.wierszParzysty]}>
+      <View style={styles.colNazwa}>
+        <Text style={styles.komorka} numberOfLines={1}>
+          {item.getNazwa()}
+        </Text>
+      </View>
+      <View style={styles.colSektory}>
+        <Text style={[styles.komorka, { textAlign: 'center' }]} numberOfLines={1}>
+          {item.getIloscSektorow()}
+        </Text>
+      </View>
+      <View style={styles.colCzas}>
+        <Text style={[styles.komorka, { textAlign: 'right' }]} numberOfLines={1}>
+          {formatujCzas(item.getBestTime())}
+        </Text>
+      </View>
+    </View>
+    );
+
+
   const [czyEkranDodawaniaTorow, setCzyEkranDodawaniaTorow] = useState(false);
   const { gpsData, isConnected } = useGpsData();
   const [nazwaToru, setNazwaToru] = useState('');
@@ -54,6 +99,7 @@ export default function Galeria() {
 
 
         <View style={styles.container2}>
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
             <TextInput
               style={styles.input}
               placeholder="Nazwa toru"
@@ -75,7 +121,9 @@ export default function Galeria() {
 
 
         </TouchableOpacity>
-
+      </View>
+            
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
            <TextInput
               style={styles.input}
               placeholder="Nazwa toru"
@@ -85,14 +133,47 @@ export default function Galeria() {
 
         <TouchableOpacity
           style={styles.button}
-          onPress={() => {
-            MemoryManager.deleteTrackFile(nazwaToruDoUsuniecia+".json");
+          onPress={async () => {
+            await MemoryManager.deleteTrackFile(nazwaToruDoUsuniecia+".json");
+            await odswiezTory();
             alert('usunite tor: ' + nazwaToruDoUsuniecia);
             setNazwaToruDoUsuniecia('');
           }}
         >
           <Text style={styles.btntext}>Usuń tor</Text>
         </TouchableOpacity>
+      </View>
+         
+    <View style={styles.containerTabeli}>
+      
+      
+
+      
+     
+    </View>
+     <FlatList
+        data={tory}
+        keyExtractor={(item, index) => `${item.getNazwa()}_${index}`}
+        renderItem={renderWiersz}
+        ListEmptyComponent={
+          <Text style={styles.pustyTekst}>Brak zapisanych torów</Text>
+        }
+
+        ListHeaderComponent={
+      <View style={styles.naglowek}>
+        <View style={styles.colNazwa}>
+          <Text style={styles.naglowekTekst} numberOfLines={1}>Nazwa toru</Text>
+        </View>
+        <View style={styles.colSektory}>
+          <Text style={[styles.naglowekTekst, { textAlign: 'center' }]} numberOfLines={1}>Sektory</Text>
+        </View>
+        <View style={styles.colCzas}>
+          <Text style={[styles.naglowekTekst, { textAlign: 'right' }]} numberOfLines={1}>Rekord</Text>
+        </View>
+      </View>
+    }
+   
+      />
         </View>
 
 
@@ -135,11 +216,12 @@ export default function Galeria() {
 
           <TouchableOpacity
             style={styles.endbutton}
-            onPress={() => {
+            onPress={async () => {
               console.log('zakończono rejestrację');
               ZapiszTor(nazwaToru, punktyDoDodania);
               setNazwaToru('');
               setCzyEkranDodawaniaTorow(false);
+              await odswiezTory();
             }}
           >
             <Text style={styles.btntext}>Zakończ rejestrację</Text>
@@ -161,7 +243,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color:'#ffffff',
     position:'relative',
-    width:180,
+  flex: 1
   },
     button:{
     backgroundColor:'#25292e',
@@ -171,14 +253,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
     container2: {
-    top:50,
+    
     flex: 1,
+    flexDirection: 'column',
+    alignSelf: 'stretch',
     backgroundColor: '#25292e',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 0,
-    flexWrap: 'wrap'
+    paddingTop: 50,
+    paddingHorizontal: 16,
   },
   text:{
     color:'#ffffff',
@@ -211,6 +292,8 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+    width: '100%',
+    paddingTop: 20,
     backgroundColor: '#25292e',
     justifyContent: 'center',
     alignItems: 'center',
@@ -224,5 +307,63 @@ const styles = StyleSheet.create({
     borderWidth:2,
     borderColor:'#c3c3c3',
   },
+//style gemini
+containerTabeli: {
+    flex: 1,
+    alignSelf: 'stretch',
+    marginTop: 12,
+    backgroundColor: '#25292e',
+  },
+naglowek: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    height: 44,
+    backgroundColor: '#1a1d21',
+    paddingHorizontal: 12,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#444',
+  },
+  naglowekTekst: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  wiersz: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333840',
+  },
+  wierszParzysty: {
+    backgroundColor: '#2c3137',
+  },
+  komorka: {
+    color: '#ffffff',
+    fontSize: 15,
+  },
+  // Wspólne proporcje kolumn dla nagłówka i wierszy:
+  colNazwa: {
+    flex: 2,
+    paddingRight: 8,
+  },
+  colSektory: {
+    flex: 1.1,
+  },
+  colCzas: {
+    flex: 1.2,
+  },
+  pustyTekst: {
+    color: '#888',
+    textAlign: 'center',
+    marginTop: 24,
+    fontSize: 16,
+  },
 
+  
 });

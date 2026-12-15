@@ -3,14 +3,15 @@ import { Link } from 'expo-router';
 import { Tor,Punkt } from '@/scripts/Classes';
 import {ensureTracksFolderExists,saveTrackToFile,listSavedTracks,loadTrackFromFile,deleteTrackFile} from '@/scripts/MemoryManager';
 
-
+let x:number=1;
 export default function AboutScreen() {
   return (
     <View style={styles.container}>
       <TouchableOpacity
           style={styles.button}
           onPress={() => {
-            saveTrackToFile(new Tor("Testowy Tor", [{lat: 52.2297, lng: 21.0122, spd: 50, ms: 1000, czy_sek: false}]));
+            saveTrackToFile(new Tor("Testowy Tor" + String(x), [{lat: 52.2297, lng: 21.0122, spd: 50, ms: 1000, czy_sek: false}]));
+            x+=1;
           }}
         >
           <Text style={styles.button}>Dodaj tor</Text>
