@@ -1,0 +1,35 @@
+name: Pipeline testowy
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./Projekt
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalacja zależności
+        run: npm ci
+
+      - name: Sprawdzenie typów TypeScript
+        run: npx tsc --noEmit
+
+      - name: Uruchomienie testów jednostkowych
+        run: npm test
+
+      - name: Weryfikacja budowania paczki Expo
+        run: npx expo export --platform android
