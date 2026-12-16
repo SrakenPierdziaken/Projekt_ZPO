@@ -1,3 +1,4 @@
+
 name: Pipeline testowy
 
 on:
@@ -6,20 +7,27 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: ./Projekt
+
     steps:
       - name: Pobranie kodu z repozytorium
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Konfiguracja Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: Projekt/package-lock.json
 
       - name: Instalacja zależności
         run: npm ci
@@ -28,7 +36,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Uruchomienie testów jednostkowych
-        run: npm test
+        run: npm test -- --runInBand
 
-      - name: Weryfikacja budowania paczki Expo
+      - name: Weryfikacja budowania aplikacji Expo
         run: npx expo export --platform android
